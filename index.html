@@ -2288,6 +2288,47 @@ strings:l,keywords:u}}}})();hljs.registerLanguage("c",e)})();
       header [id^="view-"] { padding-inline:7px; }
       .undo-button { min-width:53px; }
     }
+    #outline-panel { max-width:none; }
+    #outline-list { min-width:0; }
+    #outline-divider, .grid-divider {
+      position:absolute; touch-action:none; user-select:none; pointer-events:auto;
+    }
+    #outline-divider {
+      top:0; bottom:0; width:10px; right:-5px; z-index:5; outline:none;
+      cursor:col-resize;
+    }
+    #outline-divider::after, .grid-divider::after {
+      content:""; position:absolute; background:#4385ee; opacity:0; border-radius:2px;
+    }
+    #outline-divider::after, .grid-divider.col::after {
+      width:2px; left:calc(50% - 1px); top:0; bottom:0;
+    }
+    #outline-divider:hover::after, #outline-divider:focus-visible::after,
+    body[data-resizing="outline"] #outline-divider::after,
+    body:not([data-resizing]) .grid-divider:hover::after, .grid-divider.dragging::after { opacity:1; }
+    #table-guides { position:absolute; inset:0 -5px; z-index:3; pointer-events:none; overflow:hidden; }
+    .grid-divider.col { width:10px; transform:translateX(-50%); cursor:col-resize; }
+    .grid-divider.row { height:10px; transform:translateY(-50%); cursor:row-resize; }
+    .grid-divider.row::after { height:2px; top:calc(50% - 1px); left:0; right:0; }
+    body[data-resizing], body[data-resizing] * { cursor:col-resize !important; user-select:none !important; }
+    body[data-resizing="row"], body[data-resizing="row"] * { cursor:row-resize !important; }
+    .doc-editor :is(th,td) { padding-block:var(--row-pad, .55rem); overflow-wrap:anywhere; }
+    .doc-editor table[style*="table-layout: fixed"] :is(th,td) { min-width:0; }
+    .doc-editor table[style*="table-layout: fixed"] .yn-math {
+      display:inline-block; max-width:100%; overflow-x:auto; vertical-align:middle;
+    }
+    .is-reading #table-guides { display:none; }
+    #table-auto-size[hidden] { display:none; }
+    @media (pointer:coarse) {
+      #outline-divider { width:20px;right:-10px; }
+      .grid-divider.col { width:16px; }
+      .grid-divider.row { height:16px; }
+    }
+    @media print {
+      #table-guides, #outline-divider { display:none !important; }
+      .yn-table-wrap table { width:100% !important; table-layout:auto !important; }
+      .yn-table-wrap th { width:auto !important; }
+    }
   </style>
 <style id="math-styles">/* KaTeX 0.19.1
 The MIT License (MIT)
@@ -2522,12 +2563,14 @@ SOFTWARE.
       <!-- ==================== 核心文档画布区域 ==================== -->
       <div id="document-workspace" class="flex-1 flex min-h-0 overflow-hidden relative">
         <aside id="outline-panel" aria-label="本文目录" class="yn-outline-dock border-r border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+          <div id="outline-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="outline-panel" aria-label="调整目录宽度" title="拖动调整目录宽度，双击恢复默认"></div>
           <nav id="outline-list" aria-label="标题目录" class="yn-outline-tree text-xs flex-1 min-h-0 overflow-y-auto px-2 py-5"></nav>
         </aside>
 
         <!-- 1. 飞书风格 WYSIWYG 富文本编辑/阅读画布 -->
         <div id="wysiwyg-scroll-container" class="flex-1 overflow-y-auto px-4 sm:px-8 md:px-14 py-6 md:py-10 bg-white dark:bg-slate-950" onclick="handleCanvasBlankClick(event)">
-          <div class="max-w-3xl mx-auto pb-28">
+          <div class="max-w-3xl mx-auto pb-28 relative">
+            <div id="table-guides" aria-hidden="true"></div>
             <!-- 文档主标题输入区 -->
             <textarea spellcheck="false" id="doc-title-input" rows="1" aria-label="笔记标题" placeholder="无标题笔记" oninput="resizeTitle(); handleDocTitleChange(this.value, event)" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('doc-editor').focus();}" class="w-full font-bold bg-transparent border-none outline-none text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-700 mb-3"></textarea>
 
@@ -2583,6 +2626,7 @@ SOFTWARE.
     <button onclick="tableCellAlign('center')" class="px-1.5 py-1 rounded hover:bg-white/15">全表中</button>
     <button onclick="tableCellAlign('right')" class="px-1.5 py-1 rounded hover:bg-white/15">全表右</button>
     <div class="w-px h-3.5 bg-slate-600 mx-0.5"></div>
+    <button id="table-auto-size" onclick="autoSizeTable()" hidden class="px-2 py-1 rounded hover:bg-white/15" title="恢复自动列宽和行高">自适应</button>
     <button onclick="deleteActiveTable()" class="px-2 py-1 rounded text-red-400 hover:bg-red-500/20">删表</button>
   </div>
 
@@ -3498,7 +3542,9 @@ __global__ void sgemm_kernel(
       }
 
       const temp = document.createElement('div');
-      temp.innerHTML = sanitizeNoteHtml(marked.parse(mdText, { gfm: true, breaks: true }));
+      const parsed = marked.parse(mdText, { gfm:true, breaks:true })
+        .replace(/<!--yn-table:([0-9,]*;[0-9,]*)-->\s*<table>/g, '<table data-grid-size="$1">');
+      temp.innerHTML = sanitizeNoteHtml(parsed);
 
       // 兼容双栏布局中保存的 HTML 代码块
       temp.querySelectorAll('pre:not(.yn-code-pre) > code').forEach((codeEl) => {
@@ -3547,7 +3593,9 @@ __global__ void sgemm_kernel(
           });
           rows.push(rowCells);
         });
-        tbl.replaceWith(createTableBlockElement(rows, aligns));
+        const block = createTableBlockElement(rows, aligns);
+        loadTableDimensions(block.firstElementChild, tbl.dataset.gridSize || tableDimensions(tbl));
+        tbl.replaceWith(block);
       });
 
       // 6) 转换 GFM 任务清单
@@ -3749,7 +3797,9 @@ __global__ void sgemm_kernel(
               mdRows.push(`| ${sep.join(' | ')} |`);
             }
           });
-          lines.push(mdRows.join('\n'));
+          const size = tableDimensions(tbl);
+          const prefix = size ? `<!--yn-table:${size}-->\n\n` : '';
+          lines.push(prefix + mdRows.join('\n'));
           return;
         }
 
@@ -4725,6 +4775,254 @@ __global__ void sgemm_kernel(
     /* =========================================================================
        8. 表格行列与单元格对齐浮动控制
        ========================================================================= */
+    // Both dividers use pointer capture, including when the pointer leaves the pane.
+    let resizeSession = null;
+    const clampSize = (n, min, max) => Math.max(min, Math.min(max, Math.round(n)));
+    function startResize(event, host, axis, change, finish) {
+      if (resizeSession || event.button !== 0 || !event.isPrimary) return;
+      event.preventDefault();
+      const id = event.pointerId;
+      const coordinate = axis === 'row' ? 'clientY' : 'clientX';
+      const origin = event[coordinate];
+      let moved = false;
+      const controller = new AbortController();
+      const opts = { signal:controller.signal };
+      function move(e) {
+        if (e.pointerId !== id) return;
+        const delta = Math.round(e[coordinate] - origin);
+        if (!moved && Math.abs(delta) < 2) return;
+        moved = true;
+        change(delta);
+      }
+      function stop(commit) {
+        controller.abort();
+        resizeSession = null;
+        if (host.hasPointerCapture(id)) host.releasePointerCapture(id);
+        delete document.body.dataset.resizing;
+        finish(commit && moved, moved);
+      }
+      host.setPointerCapture(id);
+      resizeSession = { stop };
+      document.body.dataset.resizing = axis;
+      host.addEventListener('pointermove', move, opts);
+      host.addEventListener('pointerup', e => {
+        if (e.pointerId === id) { move(e); stop(true); }
+      }, opts);
+      for (const name of ['pointercancel','lostpointercapture']) {
+        host.addEventListener(name, e => { if (e.pointerId === id) stop(false); }, opts);
+      }
+      window.addEventListener('blur', () => stop(false), opts);
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); stop(false); }
+        else if (!['Control','Meta','Shift','Alt'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, { capture:true, signal:controller.signal });
+    }
+
+    function initOutlineResize() {
+      const panel = document.getElementById('outline-panel');
+      const handle = document.getElementById('outline-divider');
+      const workspace = document.getElementById('document-workspace');
+      const key = 'yunmo_outline_width_v1';
+      const narrow = () => window.innerWidth < 1024;
+      const min = 140;
+      const max = () => Math.max(min, Math.min(540, workspace.clientWidth - (narrow() ? 42 : 400)));
+      const limit = n => clampSize(n, min, max());
+      let preferred = Number(localStorage.getItem(key)) || 0;
+      function paint(value = preferred) {
+        const width = limit(value || (narrow() ? 230 : window.innerWidth <= 1100 ? 176 : 210));
+        panel.style.width = width + 'px';
+        panel.style.flexBasis = width + 'px';
+        handle.setAttribute('aria-valuenow', width);
+        handle.setAttribute('aria-valuemin', min);
+        handle.setAttribute('aria-valuemax', max());
+        resizeTitle();
+        scheduleTableGuides();
+      }
+      function save(value) {
+        preferred = value ? limit(value) : 0;
+        if (preferred) localStorage.setItem(key, preferred);
+        else localStorage.removeItem(key);
+        paint();
+      }
+      handle.addEventListener('pointerdown', event => {
+        const width = panel.offsetWidth;
+        updateTableFloatingBar(null);
+        startResize(event, handle, 'outline', dx => paint(width + dx), commit => {
+          if (commit) save(panel.offsetWidth);
+          else paint();
+        });
+      });
+      handle.addEventListener('dblclick', () => save(0));
+      handle.addEventListener('keydown', event => {
+        const step = event.shiftKey ? 32 : 8;
+        const values = { ArrowLeft:panel.offsetWidth - step, ArrowRight:panel.offsetWidth + step,
+                         Home:min, End:max(), Enter:0 };
+        if (!Object.hasOwn(values, event.key)) return;
+        event.preventDefault();
+        save(values[event.key]);
+      });
+      new ResizeObserver(() => paint()).observe(workspace);
+      window.addEventListener('resize', () => paint());
+      paint();
+    }
+
+    // Pixel widths live on the first row. Row heights are minimums so text never clips.
+    // Only a resized table gets an invisible size comment in its Markdown.
+    const MIN_COL = 64;
+    function tableDimensions(table) {
+      const head = table.rows[0];
+      if (!head) return '';
+      const widths = table.style.tableLayout === 'fixed'
+        ? Array.from(head.cells, cell => parseInt(cell.style.width, 10) || 0) : [];
+      const heights = Array.from(table.rows, row => parseInt(row.style.height, 10) || 0);
+      if (!widths.length && !heights.some(Boolean)) return '';
+      return widths.join(',') + ';' + (heights.some(Boolean) ? heights.join(',') : '');
+    }
+    function setWidths(table, widths) {
+      const fixed = widths.length > 0;
+      table.style.tableLayout = fixed ? 'fixed' : '';
+      table.style.width = fixed ? (widths.reduce((a,b) => a+b, 1) + 'px') : '';
+      Array.from(table.rows[0].cells).forEach((cell, i) => {
+        cell.style.width = fixed ? widths[i] + 'px' : '';
+      });
+    }
+    function setHeight(row, height) {
+      row.style.height = height ? height + 'px' : '';
+      if (height && height < 45) row.style.setProperty('--row-pad', Math.max(2, (height - 27)/2) + 'px');
+      else row.style.removeProperty('--row-pad');
+    }
+    function loadTableDimensions(table, sizes) {
+      if (!sizes || !table.rows.length) return;
+      const [w,h] = sizes.split(';');
+      if (w) {
+        const widths = w.split(',').map(Number);
+        if (widths.length === table.rows[0].cells.length && widths.every(n => n >= MIN_COL && n <= 4096))
+          setWidths(table, widths);
+      }
+      if (h) h.split(',').forEach((v,i) => {
+        if (table.rows[i] && +v >= 31 && +v <= 4096) setHeight(table.rows[i], +v);
+      });
+    }
+    function autoSizeTable() {
+      const table = state.activeTableCell?.closest('table');
+      if (state.viewMode !== 'edit' || !table?.isConnected || !tableDimensions(table)) return;
+      setWidths(table, []);
+      for (const row of table.rows) setHeight(row, 0);
+      updateTableFloatingBar(null);
+      markDocumentDirty();
+    }
+
+    function refreshFixedColumns(table) {
+      if (table.style.tableLayout === 'fixed' && table.rows[0]) {
+        setWidths(table, Array.from(table.rows[0].cells, c => parseInt(c.style.width,10) || 128));
+      }
+    }
+
+    // Draw the hit areas in a separate, non-editable layer. They scroll with the
+    // document and never appear in the selection, history, clipboard or exported HTML.
+    let guideFrame = 0, activeGuide = null;
+    function scheduleTableGuides() {
+      if (!guideFrame) guideFrame = requestAnimationFrame(layoutTableGuides);
+    }
+    function layoutTableGuides() {
+      guideFrame = 0;
+      const layer = document.getElementById('table-guides');
+      const editor = document.getElementById('doc-editor');
+      if (!editor.isContentEditable || state.viewMode !== 'edit' || !layer.offsetWidth) {
+        layer.replaceChildren();
+        return;
+      }
+      const origin = layer.getBoundingClientRect();
+      const handles = document.createDocumentFragment();
+      function add(table, axis, index, left, top, length) {
+        const el = document.createElement('div');
+        el.className = 'grid-divider ' + axis;
+        el.guide = { table, axis, index };
+        if (activeGuide?.table === table && activeGuide.index === index && activeGuide.axis === axis)
+          el.classList.add('dragging');
+        el.style.left = (left - origin.left) + 'px';
+        el.style.top = (top - origin.top) + 'px';
+        el.style[axis === 'row' ? 'width' : 'height'] = length + 'px';
+        handles.append(el);
+      }
+      for (const table of editor.querySelectorAll('.yn-table-wrap > table')) {
+        if (!table.rows.length) continue;
+        const wrap = table.parentElement;
+        const clip = wrap.getBoundingClientRect();
+        const box = table.getBoundingClientRect();
+        const left = Math.max(box.left, clip.left);
+        const right = Math.min(box.right, clip.left + wrap.clientWidth);
+        if (right <= left) continue;
+        for (const row of table.rows) {
+          add(table, 'row', row.rowIndex, left, row.getBoundingClientRect().bottom, right-left);
+        }
+        for (const cell of table.rows[0].cells) {
+          const x = cell.getBoundingClientRect().right;
+          if (x > left + 2 && x <= right + 1) add(table, 'col', cell.cellIndex, x, box.top, box.height);
+        }
+      }
+      layer.replaceChildren(handles);
+    }
+
+    function initTableResize(editor) {
+      const layer = document.getElementById('table-guides');
+      const observer = new ResizeObserver(scheduleTableGuides);
+      observer.observe(editor);
+      observer.observe(layer);
+      editor.addEventListener('scroll', scheduleTableGuides, true);
+      editor.addEventListener('load', scheduleTableGuides, true);
+      layer.addEventListener('pointerdown', event => {
+        const guide = event.target.guide;
+        if (!guide || resizeSession || !event.isPrimary || event.button !== 0 ||
+            state.viewMode !== 'edit' || !editor.isContentEditable) return;
+        const { table, axis, index } = guide;
+        if (!editor.contains(table)) return;
+        const row = table.rows[index];
+        const cols = Array.from(table.rows[0].cells);
+        const isRow = axis === 'row';
+        if (isRow ? !row : !cols[index]) return;
+        const height = isRow ? row.getBoundingClientRect().height : 0;
+        const widths = cols.map(c => Math.max(MIN_COL, Math.round(c.getBoundingClientRect().width)));
+        const before = tableDimensions(table);
+        const wrap = table.parentElement;
+        const initialScroll = wrap.scrollLeft;
+        const originals = (isRow ? [row] : [table,...cols]).map(el => [el, el.getAttribute('style')]);
+        function restore() {
+          for (const [el,css] of originals) {
+            if (css === null) el.removeAttribute('style');
+            else el.setAttribute('style', css);
+          }
+          wrap.scrollLeft = initialScroll;
+        }
+        clearTimeout(state.autoSaveTimer);
+        updateTableFloatingBar(null);
+        clearImageSelection();
+        editor.focus({preventScroll:true});
+        breakEditGroup();
+        activeGuide = guide;
+        startResize(event, layer, axis, delta => {
+          if (!delta) restore();
+          else if (isRow) setHeight(row, clampSize(height + delta, 31, 4096));
+          else {
+            const next = widths.slice();
+            next[index] = clampSize(widths[index] + delta, MIN_COL, 4096);
+            if (index + 1 < widths.length) {
+              next[index+1] = clampSize(widths[index+1] + widths[index] - next[index], MIN_COL, 4096);
+            }
+            setWidths(table, next);
+            if (index === widths.length-1) wrap.scrollLeft = wrap.scrollWidth - wrap.clientWidth;
+          }
+          scheduleTableGuides();
+        }, commit => {
+          activeGuide = null;
+          if (!commit || before === tableDimensions(table)) restore();
+          else if (editor.contains(table)) markDocumentDirty();
+          if (state.isDirty) scheduleAutoSave();
+          scheduleTableGuides();
+        });
+      });
+    }
+
     function updateTableFloatingBar(cell) {
       const bar = document.getElementById('table-floating-bar');
       if (!cell || state.viewMode !== 'edit') {
@@ -4735,10 +5033,11 @@ __global__ void sgemm_kernel(
       }
       state.activeTableCell = cell;
       const tbl = cell.closest('table');
+      document.getElementById('table-auto-size').hidden = !tableDimensions(tbl);
       const rect = tbl.getBoundingClientRect();
       bar.classList.remove('hidden');
       bar.classList.add('flex');
-      bar.style.top = `${Math.max(60, rect.top - 42)}px`;
+      bar.style.top = `${Math.max(60, rect.top - bar.offsetHeight - 5)}px`;
       bar.style.left = `${Math.max(8, Math.min(window.innerWidth - bar.offsetWidth - 8, rect.left))}px`;
     }
 
@@ -4784,6 +5083,7 @@ __global__ void sgemm_kernel(
         newCell.textContent = rIdx === 0 ? '新列' : '';
         tr.children[cellIdx].after(newCell);
       });
+      refreshFixedColumns(tbl);
       markDocumentDirty();
     }
 
@@ -4794,6 +5094,7 @@ __global__ void sgemm_kernel(
       const cellIdx = Array.from(tr.children).indexOf(state.activeTableCell);
       const tbl = state.activeTableCell.closest('table');
       tbl.querySelectorAll('tr').forEach((row) => row.children[cellIdx]?.remove());
+      refreshFixedColumns(tbl);
       updateTableFloatingBar(null);
       markDocumentDirty();
     }
@@ -4847,6 +5148,8 @@ __global__ void sgemm_kernel(
       const button = document.getElementById('btn-outline');
       button.disabled = state.viewMode === 'source';
       button.setAttribute('aria-expanded', String(!hidden));
+      resizeTitle();
+      scheduleTableGuides();
     }
 
     function toggleOutline() {
@@ -4856,6 +5159,7 @@ __global__ void sgemm_kernel(
     }
 
     function updateDocStatsAndOutline() {
+      scheduleTableGuides();
       const editor = document.getElementById('doc-editor');
       syncDocumentHeading();
       const text = Array.from(editor.childNodes).filter((el) => !el.classList?.contains('yn-document-heading')).map((el) => el.nodeType === 1 ? (el.innerText || '') : el.textContent).join('').replace(/\s+/g, '');
@@ -5428,6 +5732,7 @@ __global__ void sgemm_kernel(
        13. 视图切换（编辑 / 阅读 / 源码）、主题与辅助弹窗
        ========================================================================= */
     function setViewMode(mode) {
+      resizeSession?.stop(false);
       if (state.viewMode === mode) { applyEditorMode(); return; }
       const previous = state.viewMode;
       if (previous === 'source' && mode !== 'source' && getCurrentNote() && !state.noteLoading) {
@@ -5834,7 +6139,7 @@ __global__ void sgemm_kernel(
       if (mathCss) renderNoteMath(exported, false);
       const bodyHtml = exported.innerHTML;
       const title = escapeHtml(note.title || note.name);
-      const css = 'body{max-width:880px;margin:40px auto;padding:0 24px;font:16px/1.8 system-ui,sans-serif;color:#1e293b;overflow-wrap:anywhere}h1,h2,h3,h4{line-height:1.4}table{width:100%;border-collapse:collapse}th,td{padding:8px 12px;border:1px solid #ccc}th{background:#f5f5f5}img{max-width:100%;height:auto}.yn-image-block[data-align="center"]{text-align:center}.yn-image-block[data-align="right"]{text-align:right}.yn-image-inner{display:inline-block;max-width:100%}.yn-image-caption{color:#64748b;font-size:13px}pre{padding:16px;background:#f5f5f5;overflow-x:auto;white-space:pre}code{font-family:Consolas,monospace}.yn-columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}blockquote{border-left:3px solid #94a3b8;padding-left:16px}.yn-checklist{list-style:none;padding-left:0}@media(max-width:600px){.yn-columns{grid-template-columns:1fr}}';
+      const css = 'body{max-width:880px;margin:40px auto;padding:0 24px;font:16px/1.8 system-ui,sans-serif;color:#1e293b;overflow-wrap:anywhere}h1,h2,h3,h4{line-height:1.4}table{width:100%;border-collapse:collapse}.yn-table-wrap{overflow-x:auto}th,td{padding:var(--row-pad,8px) 12px;border:1px solid #ccc;box-sizing:border-box;vertical-align:top;overflow-wrap:anywhere}th{background:#f5f5f5}img{max-width:100%;height:auto}.yn-image-block[data-align="center"]{text-align:center}.yn-image-block[data-align="right"]{text-align:right}.yn-image-inner{display:inline-block;max-width:100%}.yn-image-caption{color:#64748b;font-size:13px}pre{padding:16px;background:#f5f5f5;overflow-x:auto;white-space:pre}code{font-family:Consolas,monospace}.yn-columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}blockquote{border-left:3px solid #94a3b8;padding-left:16px}.yn-checklist{list-style:none;padding-left:0}@media(max-width:600px){.yn-columns{grid-template-columns:1fr}}';
       const fullHtml = `<!DOCTYPE html><html lang="zh-CN" spellcheck="false"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${css}${mathCss}</style></head><body><h1>${title}</h1>${bodyHtml}</body></html>`;
       downloadBlob(new Blob([fullHtml], { type:'text/html;charset=utf-8' }), `${note.name.replace(/\.md$/i, '')}.html`);
       showToast('已导出网页', 'success');
@@ -5917,6 +6222,7 @@ __global__ void sgemm_kernel(
     }
 
     function applyEditorMode() {
+      scheduleTableGuides();
       const editable = state.viewMode === 'edit' && !!getCurrentNote() && !state.noteLoading && !state.mutationBusy;
       const editor = document.getElementById('doc-editor');
       editor.spellcheck = false;
@@ -6259,6 +6565,8 @@ __global__ void sgemm_kernel(
       const savedDark = localStorage.getItem(STORAGE_KEYS.DARK_MODE);
       applyDarkMode(savedDark === 'true');
 
+      initOutlineResize();
+      initTableResize(document.getElementById('doc-editor'));
       state.outlineHidden = window.innerWidth < 1024;
       updateOutlineVisibility();
       applyEditorMode();
