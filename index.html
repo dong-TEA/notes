@@ -2568,7 +2568,7 @@ SOFTWARE.
         </aside>
 
         <!-- 1. 飞书风格 WYSIWYG 富文本编辑/阅读画布 -->
-        <div id="wysiwyg-scroll-container" class="flex-1 overflow-y-auto px-4 sm:px-8 md:px-14 py-6 md:py-10 bg-white dark:bg-slate-950" onclick="handleCanvasBlankClick(event)">
+        <div id="wysiwyg-scroll-container" class="flex-1 overflow-y-auto px-4 sm:px-8 md:px-14 py-6 md:py-10 bg-white dark:bg-slate-950">
           <div class="max-w-3xl mx-auto pb-28 relative">
             <div id="table-guides" aria-hidden="true"></div>
             <!-- 文档主标题输入区 -->
@@ -5866,14 +5866,23 @@ __global__ void sgemm_kernel(
       }
     }
 
-    function handleCanvasBlankClick(e) {
-      if (e.target.id === 'wysiwyg-scroll-container') {
+    function initCanvasMargins(editor) {
+      const canvas = document.getElementById('wysiwyg-scroll-container');
+      const isMargin = target => target === canvas || target === editor.parentElement;
+
+      // Preserve an existing caret before the browser blurs the editor. Refocusing
+      // on click would create a new caret at the start and scroll the note there.
+      canvas.addEventListener('mousedown', event => {
+        if (event.button !== 0 || !isMargin(event.target) || !editor.isContentEditable) return;
+        const selection = window.getSelection();
+        if (editor.contains(document.activeElement) && selection?.isCollapsed &&
+            editor.contains(selection.focusNode)) event.preventDefault();
+      });
+      canvas.addEventListener('click', event => {
+        if (!isMargin(event.target)) return;
         clearImageSelection();
         updateTableFloatingBar(null);
-        if (state.viewMode === 'edit') {
-          document.getElementById('doc-editor').focus();
-        }
-      }
+      });
     }
 
     function openModal(id) {
@@ -6567,6 +6576,7 @@ __global__ void sgemm_kernel(
 
       initOutlineResize();
       initTableResize(document.getElementById('doc-editor'));
+      initCanvasMargins(document.getElementById('doc-editor'));
       state.outlineHidden = window.innerWidth < 1024;
       updateOutlineVisibility();
       applyEditorMode();
