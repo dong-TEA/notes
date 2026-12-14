@@ -1877,12 +1877,12 @@ strings:l,keywords:u}}}})();hljs.registerLanguage("c",e)})();
       min-width: 72px;
       padding: 0.55rem 0.75rem;
       border: 1px solid #d4d4d4;
-      vertical-align: top;
+      vertical-align: middle; text-align: center;
     }
     .doc-editor th {
       font-weight: 650;
       background: #f5f5f5;
-      text-align: left;
+      text-align: center;
     }
     .dark .doc-editor table,
     .dark .doc-editor th,
@@ -2354,6 +2354,41 @@ strings:l,keywords:u}}}})();hljs.registerLanguage("c",e)})();
     @media(max-width:380px) {
       #save-status-badge[data-cloud] { max-width:52px; padding:2px; white-space:nowrap; overflow:hidden; }
     }
+      #mode-action {
+      display:inline-flex; align-items:center; justify-content:center; gap:6px;
+      padding:0 13px; height:34px; min-width:73px; white-space:nowrap;
+      border-radius:9px; font-size:13px; font-weight:550; line-height:1;
+      background:#172237; color:#fff; transition:background-color .14s;
+    }
+    #mode-action:hover {background:#30415e}
+    .dark #mode-action {background:#edf2fa; color:#111b30}
+    .dark #mode-action:hover {background:white}
+    #mode-action:disabled, #view-source:disabled {opacity:.5; cursor:default}
+    #mode-action[data-mode="read"] .done-icon, #mode-action:not([data-mode="read"]) .write-icon,
+    #rich-toolbar.hidden, #view-source[hidden] {display:none}
+    #mode-action:focus-visible,.color-swatch:focus-visible {outline:2px solid #6098ff;outline-offset:2px}
+    #text-color-menu {min-width:156px;padding:6px}
+    .color-swatch {font-size:12px;gap:6px;padding:8px 4px}
+    .color-swatch span {width:20px;height:20px;border:1px solid #94a3b877;}
+    .is-reading #doc-title-input {cursor:text}
+    .is-reading .doc-editor:empty:before {content:none}
+    @media screen {
+      #current-note-title, #current-note-title:has(+ #save-status-badge[data-cloud]) {display:block;max-width:min(41vw,640px)}
+      #save-status-badge, #save-status-badge[data-cloud] {display:inline-flex;white-space:nowrap;}
+      #doc-editor [data-yn-ink="black"] {color:#171717 !important}
+      #doc-editor [data-yn-ink="white"] {color:#383838 !important}
+      #doc-editor [data-yn-ink="red"] {color:#cf2028 !important}
+      .dark #doc-editor [data-yn-ink="black"] {color:#e5e5e5 !important}
+      .dark #doc-editor [data-yn-ink="white"] {color:#fff !important}
+      .dark #doc-editor [data-yn-ink="red"] {color:#ff8080 !important}
+    }
+    @media screen and (max-width:639px) {
+      #mode-action {height:34px;min-width:66px;gap:4px;padding:0 9px}
+      #save-status-badge, #save-status-badge[data-cloud] {font-size:10px;padding:3px 5px;max-width:none}
+      #current-note-title + #save-status-badge {margin-left:0}
+      main>header>div:first-child>div {gap:4px}
+    }
+    @media print { #doc-editor [data-yn-ink] {color:#111!important} }
   </style>
 <style id="math-styles">/* KaTeX 0.19.1
 The MIT License (MIT)
@@ -2482,19 +2517,13 @@ SOFTWARE.
 
         <!-- 右侧模式切换与操作 -->
         <div class="flex items-center gap-1.5 shrink-0">
-          <!-- 三模式切换：编辑 / 阅读 / 源码 -->
-          <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs font-medium">
-            <button id="view-edit" onclick="setViewMode('edit')" class="px-2.5 py-1 rounded-md transition">编辑</button>
-            <button id="view-read" onclick="setViewMode('read')" class="px-2.5 py-1 rounded-md transition">阅读</button>
-            <button id="view-source" onclick="setViewMode('source')" class="px-2.5 py-1 rounded-md transition">源码</button>
-          </div>
-
-          <!-- 保存 / 同步按钮 -->
-          <button id="btn-save" onclick="saveCurrentNote()" title="保存 (Ctrl+S)" aria-label="保存" class="px-2.5 md:px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 text-xs font-medium flex items-center gap-1 transition active:scale-95 shadow-sm">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-            <span class="hidden sm:inline">保存</span>
+          <button type="button" id="mode-action" data-mode="read" onclick="toggleWriting()" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+              <path class="write-icon" d="M14.7 5.3l4 4M4 16l12.8-12.8a2.8 2.8 0 0 1 4 4L8 20l-5 1z"/>
+              <path class="done-icon" d="M4 12.5l5.5 5.4L20 6"/>
+            </svg>
+            <span>编辑</span>
           </button>
-
           <!-- 更多操作菜单（导出 MD / HTML / 删除） -->
           <div class="relative">
             <button id="btn-more" type="button" onclick="toggleMoreMenu(event)" title="笔记操作" aria-label="笔记操作" aria-controls="more-menu" aria-expanded="false" class="pane-button">
@@ -2502,6 +2531,7 @@ SOFTWARE.
             </button>
             <div id="more-menu" class="hidden absolute right-0 mt-1.5 w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg py-1.5 z-50 text-xs">
               <button onclick="openRenameModal(); closeMoreMenu()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800">重命名笔记</button>
+              <button id="view-source" onclick="closeMoreMenu(); setViewMode('source')" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800">Markdown 源码</button>
               <div class="my-1 border-t border-slate-200 dark:border-slate-800"></div>
               <button onclick="exportMarkdownFile(); closeMoreMenu()" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2">
                 导出 Markdown
@@ -2523,7 +2553,7 @@ SOFTWARE.
       </header>
 
       <!-- 精简编辑工具栏：固定标题层级 + 常用文字格式 + 四类内容插入 -->
-      <div id="rich-toolbar" class="px-3 md:px-5 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-wrap items-center gap-1.5 shrink-0 text-xs select-none">
+      <div id="rich-toolbar" class="hidden px-3 md:px-5 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-wrap items-center gap-1.5 shrink-0 text-xs select-none">
         <button id="btn-undo-edit" type="button" disabled onmousedown="preventFocusLoss(event)" onclick="stepEditHistory()" title="撤销 (Ctrl+Z)" aria-label="撤销" class="toolbar-btn undo-button"><span aria-hidden="true">↶</span>撤销</button>
         <span class="toolbar-divider"></span>
         <select id="heading-select" aria-label="段落样式" onmousedown="saveCurrentSelectionRange()" onchange="applyBlockTag(this.value)" title="段落样式" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium focus:outline-none cursor-pointer">
@@ -2543,19 +2573,15 @@ SOFTWARE.
         <button onmousedown="preventFocusLoss(event)" onclick="toggleHighlight()" title="文字高亮" class="toolbar-btn"><span class="bg-yellow-200 text-slate-900 px-1 rounded">荧</span></button>
 
         <div class="relative" id="text-color-wrap">
-          <button onmousedown="preventFocusLoss(event)" onclick="toggleTextColorMenu(event)" title="文字颜色" class="toolbar-btn flex items-center gap-1">
+          <button onmousedown="preventFocusLoss(event)" onclick="toggleTextColorMenu(event)" title="文字颜色" aria-label="文字颜色" aria-expanded="false" aria-controls="text-color-menu" class="toolbar-btn flex items-center gap-1">
             <span class="font-bold text-sm border-b-2 border-slate-800 dark:border-white px-0.5">A</span>
-            <span class="text-[10px] text-slate-400">▾</span>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div id="text-color-menu" class="hidden absolute top-full left-0 mt-2 p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 min-w-[150px]">
             <div class="grid grid-cols-3 gap-1.5">
-              <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#242424')" class="color-swatch" title="恢复默认黑色"><span style="background:#242424"></span>默认黑色</button>
-              <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#dc2626')" class="color-swatch" title="红色"><span style="background:#dc2626"></span>红色</button>
-              <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#2563eb')" class="color-swatch" title="蓝色"><span style="background:#2563eb"></span>蓝色</button>
-              <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#d97706')" class="color-swatch" title="橙色"><span style="background:#d97706"></span>橙色</button>
-              <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#15803d')" class="color-swatch" title="绿色"><span style="background:#15803d"></span>绿色</button>
-              <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#7c3aed')" class="color-swatch" title="紫色"><span style="background:#7c3aed"></span>紫色</button>
-              <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#475569')" class="color-swatch" title="灰色"><span style="background:#475569"></span>灰色</button>
+                <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#000000')" class="color-swatch" title="黑色"><span style="background:#000000"></span>黑色</button>
+                <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#ffffff')" class="color-swatch" title="白色"><span style="background:#ffffff"></span>白色</button>
+                <button onmousedown="preventFocusLoss(event)" onclick="applyTextColor('#dc2626')" class="color-swatch" title="红色"><span style="background:#dc2626"></span>红色</button>
             </div>
           </div>
         </div>
@@ -2597,7 +2623,7 @@ SOFTWARE.
           <div class="max-w-3xl mx-auto pb-28 relative">
             <div id="table-guides" aria-hidden="true"></div>
             <!-- 文档主标题输入区 -->
-            <textarea spellcheck="false" id="doc-title-input" rows="1" aria-label="笔记标题" placeholder="无标题笔记" oninput="resizeTitle(); handleDocTitleChange(this.value, event)" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('doc-editor').focus();}" class="w-full font-bold bg-transparent border-none outline-none text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-700 mb-3"></textarea>
+            <textarea readonly spellcheck="false" id="doc-title-input" rows="1" aria-label="笔记标题" placeholder="无标题笔记" oninput="resizeTitle(); handleDocTitleChange(this.value, event)" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('doc-editor').focus();}" class="w-full font-bold bg-transparent border-none outline-none text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-700 mb-3"></textarea>
 
             <!-- 元信息栏 -->
             <div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800/80 select-none">
@@ -2607,7 +2633,7 @@ SOFTWARE.
             </div>
 
             <!-- 所见即所得富文本正文容器 -->
-            <div id="doc-editor" spellcheck="false" contenteditable="true" role="textbox" aria-multiline="true" aria-label="笔记正文" data-placeholder="开始记录…" class="doc-editor"></div>
+            <div id="doc-editor" spellcheck="false" contenteditable="false" role="textbox" aria-multiline="true" aria-label="笔记正文" data-placeholder="开始记录…" class="doc-editor"></div>
           </div>
         </div>
 
@@ -2617,7 +2643,7 @@ SOFTWARE.
             <span>Markdown</span>
             <div class="flex items-center gap-2">
               <button onclick="copySourceMarkdown()" class="px-2.5 py-1 rounded bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium">复制源码</button>
-              <button onclick="applySourceChanges()" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-700 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 font-medium">完成编辑</button>
+
             </div>
           </div>
           <textarea id="source-textarea" aria-label="Markdown 源码" spellcheck="false" class="flex-1 w-full p-5 md:p-8 font-mono text-sm leading-relaxed bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 resize-none focus:outline-none"></textarea>
@@ -2976,7 +3002,7 @@ __global__ void sgemm_kernel(
       ghConfig: null,
       notes: [],
       currentNoteId: null,
-      viewMode: 'edit', // 'edit' | 'read' | 'source'
+      viewMode: 'read', // 'edit' | 'read' | 'source'
       isDirty: false,
       isSyncing: false,
       autoSaveTimer: null,
@@ -3372,7 +3398,22 @@ __global__ void sgemm_kernel(
       block.append(inner, cap);
       return block;
     }
-
+    function wrapTable(tbl) {
+      if (!tbl.rows.length) return;
+        const rows = [];
+        const aligns = [];
+        tbl.querySelectorAll('tr').forEach((tr, rIdx) => {
+          const rowCells = [];
+          tr.querySelectorAll('th, td').forEach((cell, cIdx) => {
+            rowCells.push(cell.innerHTML);
+            if (rIdx === 0) aligns[cIdx] = cell.style.textAlign || cell.getAttribute('align') || 'center';
+          });
+          rows.push(rowCells);
+        });
+        const block = createTableBlockElement(rows, aligns);
+        loadTableDimensions(block.firstElementChild, tbl.dataset.gridSize || tableDimensions(tbl));
+        tbl.replaceWith(block);
+    }
     function createTableBlockElement(rowsData, alignments = []) {
       const wrap = document.createElement('div');
       wrap.className = 'yn-table-wrap';
@@ -3386,9 +3427,7 @@ __global__ void sgemm_kernel(
           const cell = document.createElement(rIdx === 0 ? 'th' : 'td');
           cell.tabIndex = 0;
           cell.innerHTML = cellHtml ?? '';
-          if (alignments[cIdx]) {
-            cell.style.textAlign = alignments[cIdx];
-          }
+        cell.style.textAlign = alignments[cIdx] || 'center';
           tr.appendChild(cell);
         });
         if (rIdx === 0) thead.appendChild(tr);
@@ -3411,6 +3450,7 @@ __global__ void sgemm_kernel(
       iconBtn.title = '点击切换图标';
       const icons = ['💡', '⚠️', '📌', '✅', '🔥'];
       iconBtn.onclick = () => {
+        if (state.viewMode !== 'edit') return;
         const next = icons[(icons.indexOf(iconBtn.textContent) + 1) % icons.length];
         iconBtn.textContent = next;
         markDocumentDirty();
@@ -3510,6 +3550,7 @@ __global__ void sgemm_kernel(
 
     function sourceFragment(node) {
       const copy = node.cloneNode(true);
+      copy.querySelectorAll('[data-yn-ink]').forEach(el=>el.removeAttribute('data-yn-ink'));
       for (const el of copy.querySelectorAll(mathSelector)) {
         el.replaceWith(el.dataset.tex);
       }
@@ -3589,6 +3630,7 @@ __global__ void sgemm_kernel(
       const parsed = marked.parse(mdText, { gfm:true, breaks:true })
         .replace(/<!--yn-table:([0-9,]*;[0-9,]*)-->\s*<table>/g, '<table data-grid-size="$1">');
       temp.innerHTML = sanitizeNoteHtml(parsed);
+      adaptInk(temp);
 
       // 兼容双栏布局中保存的 HTML 代码块
       temp.querySelectorAll('pre:not(.yn-code-pre) > code').forEach((codeEl) => {
@@ -3626,21 +3668,8 @@ __global__ void sgemm_kernel(
       temp.querySelectorAll('p').forEach((p) => { if (p.querySelector('.yn-image-block')) p.replaceWith(...p.childNodes); });
 
       // 5) 包装表格为可编辑网格表
-      temp.querySelectorAll('table').forEach((tbl) => {
-        const rows = [];
-        const aligns = [];
-        tbl.querySelectorAll('tr').forEach((tr, rIdx) => {
-          const rowCells = [];
-          tr.querySelectorAll('th, td').forEach((cell, cIdx) => {
-            rowCells.push(cell.innerHTML);
-            if (rIdx === 0) aligns[cIdx] = cell.style.textAlign || cell.getAttribute('align') || 'left';
-          });
-          rows.push(rowCells);
-        });
-        const block = createTableBlockElement(rows, aligns);
-        loadTableDimensions(block.firstElementChild, tbl.dataset.gridSize || tableDimensions(tbl));
-        tbl.replaceWith(block);
-      });
+      temp.querySelectorAll('table').forEach(wrapTable);
+
 
       // 6) 转换 GFM 任务清单
       temp.querySelectorAll('ul').forEach((ul) => {
@@ -3698,7 +3727,7 @@ __global__ void sgemm_kernel(
       if (node.nodeType !== Node.ELEMENT_NODE) return '';
 
       if (node.matches(mathSelector)) return escapeHtml(node.dataset.tex);
-      if (node.querySelector(mathSelector)) node = sourceFragment(node);
+      if (node.querySelector(mathSelector) || node.querySelector('[data-yn-ink]')) node = sourceFragment(node);
       if (node.classList.contains('yn-code-block')) {
         const code = node.querySelector('.yn-code-area')?.textContent || '';
         const lang = node.dataset.lang || detectCodeLanguage(code) || 'plaintext';
@@ -3834,7 +3863,7 @@ __global__ void sgemm_kernel(
             if (rIdx === 0) {
               const sep = cells.map((c) => {
                 const al = c.style.textAlign;
-                if (al === 'center') return ':---:';
+                if (!al || al === 'center') return ':---:';
                 if (al === 'right') return '---:';
                 return ':---';
               });
@@ -4031,11 +4060,14 @@ __global__ void sgemm_kernel(
       closeMoreMenu();
       saveCurrentSelectionRange();
       const menu = document.getElementById('text-color-menu');
-      if (!menu.classList.toggle('hidden')) positionToolbarMenu(menu, e.currentTarget);
+      const opened = !menu.classList.toggle('hidden');
+      e.currentTarget.setAttribute('aria-expanded',String(opened));
+      if (opened) positionToolbarMenu(menu, e.currentTarget);
     }
 
     function closeTextColorMenu() {
       document.getElementById('text-color-menu')?.classList.add('hidden');
+      document.querySelector('[aria-controls="text-color-menu"]').setAttribute('aria-expanded','false');
     }
 
     function applyTextColor(color) {
@@ -4051,6 +4083,7 @@ __global__ void sgemm_kernel(
       editor.focus();
       restoreSelectionRange();
       document.execCommand('foreColor', false, color);
+      adaptInk(editor);
       state.savedRange = null;
       closeTextColorMenu();
       markDocumentDirty();
@@ -4138,7 +4171,7 @@ __global__ void sgemm_kernel(
         ['列 1', '列 2', '列 3'],
         ['内容', '内容', '内容'],
         ['内容', '内容', '内容'],
-      ], ['left', 'left', 'left']);
+      ]);
       insertBlockAtCursor(tbl);
     }
 
@@ -4350,7 +4383,12 @@ __global__ void sgemm_kernel(
     }
 
     function handleEditorInput(e) {
-      if (e.isComposing) return;
+      if (state.pasting || e.isComposing || state.viewMode !== 'edit') return;
+      if (e.inputType === 'formatFontColor' || e.inputType === 'insertFromPaste' || !e.inputType) adaptInk(document.getElementById('doc-editor'));
+      else {
+        const run = getSelection()?.focusNode?.parentElement?.closest('font[color],span[style*="color"]');
+        if (run && !run.hasAttribute('data-yn-ink') && !run.closest('.yn-math,pre,code')) adaptInk(run.parentNode);
+      }
       if (e.inputType === 'insertParagraph') indentNewParagraph();
       else if (e.type === 'compositionend' || e.inputType?.startsWith('insert')) convertNumberedLineToHeading();
       typesetTypedMath(e);
@@ -4375,7 +4413,103 @@ __global__ void sgemm_kernel(
     /* =========================================================================
        7. 图片粘贴 / 上传、悬浮图片工具栏与 GitHub 仓库图片自动同步
        ========================================================================= */
+    // Classify CSS colors without placing copied elements in the live document.
+    const inkSample = document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+    const inkCache = new Map();
+    function inkKind(value) {
+      if (!value || /currentcolor|inherit|unset|var\(/i.test(value)) return '';
+      if (inkCache.has(value)) return inkCache.get(value);
+      inkSample.clearRect(0,0,1,1);
+      inkSample.fillStyle = 'transparent';
+      inkSample.fillStyle = value;
+      inkSample.fillRect(0,0,1,1);
+      const [r,g,b,a] = inkSample.getImageData(0,0,1,1).data;
+      let kind = '';
+      if (a && Math.max(r,g,b)-Math.min(r,g,b) <= 42) kind = (r+g+b)/3 < 155 ? 'black' : 'white';
+      else if (a && r > Math.max(g,b)*1.28 && Math.abs(g-b) <= 65) kind = 'red';
+      if (inkCache.size > 256) inkCache.clear();
+      inkCache.set(value,kind);
+      return kind;
+    }
+    function adaptInk(root) {
+      for (const el of root.querySelectorAll('[color],[style],[data-yn-ink],[bgcolor]')) {
+        if (el.closest('.yn-math,.yn-code-block,.katex')) continue;
+        const color = el.style.color || el.getAttribute('color');
+        const kind = inkKind(color);
+        if (kind) {
+          if (el.style.getPropertyPriority('color')) el.style.setProperty('color',color);
+          if (el.dataset.ynInk !== kind) el.dataset.ynInk = kind;
+        }
+        else el.removeAttribute('data-yn-ink');
+        if (el.style.getPropertyValue('-webkit-text-fill-color')) el.style.removeProperty('-webkit-text-fill-color');
+        if (el.hasAttribute('bgcolor')) el.removeAttribute('bgcolor');
+        if (el.style.backgroundColor && el.tagName !== 'MARK') el.style.removeProperty('background-color');
+      }
+    }
+
+    function preparePaste(html) {
+      const temp = document.createElement('template');
+      temp.innerHTML = sanitizeNoteHtml(html);
+      const root = temp.content;
+      // Retain semantic markup. Discard source-page styling, including colors
+      // on ancestors, Word font attributes, background fills and CSS classes.
+      for (const el of [...root.querySelectorAll('*')]) {
+        if (!root.contains(el)) continue;
+        if (el.matches('.yn-math[data-tex]')) { el.replaceWith(el.dataset.tex); continue; }
+        const style = el.style;
+        const red = inkKind(style.color || el.getAttribute('color')) === 'red';
+        const tags = [];
+        if (!el.closest('pre,code')) {
+          if (!el.closest('strong,b,h1,h2,h3,h4,h5,h6') && (style.fontWeight === 'bold' || Number(style.fontWeight)>=600)) tags.push('strong');
+          if (!el.closest('i,em') && style.fontStyle==='italic') tags.push('em');
+          if (!el.closest('a,u') && style.textDecorationLine.includes('underline')) tags.push('u');
+          if (!el.closest('del,s,strike') && style.textDecorationLine.includes('line-through')) tags.push('s');
+          if (red && !el.closest('a')) tags.push('span');
+        }
+        const lang = el.tagName === 'CODE' && [...el.classList].find(c=>/^language-[\w+-]+$/.test(c));
+        for (const attr of [...el.attributes]) {
+          if (!['href','title','src','alt','colspan','rowspan','start','type','checked','dir'].includes(attr.name)) el.removeAttribute(attr.name);
+        }
+        if (lang) el.className = lang;
+        if (el.tagName === 'DIV' && el.querySelector('p,h1,h2,h3,h4,h5,h6,table,ul,ol,pre')) {
+          el.replaceWith(...el.childNodes);
+          continue;
+        }
+        if (el.matches('pre,table')) el.dataset.ynPaste = '';
+        if (el.matches('input')) {
+          if (el.type !== 'checkbox') el.remove();
+          else el.disabled = true;
+          continue;
+        }
+        if (el.matches('br,hr,img,table,tbody,tr,thead,tfoot,ol,ul,pre,code')) continue;
+        // Do not wrap block children in inline elements.
+        if (tags.length && el.childNodes.length && !el.querySelector('div,p,h1,h2,h3,h4,table,ul,ol,pre')) {
+          for (const tag of tags) {
+            const wrapper = document.createElement(tag);
+            if (tag === 'span') wrapper.style.color='#dc2626';
+            wrapper.append(...el.childNodes);
+            el.append(wrapper);
+          }
+        }
+        if (el.matches('span,font,article,section,main,header,footer,body')) el.replaceWith(...el.childNodes);
+      }
+      const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      const formulas = [];
+      while (walker.nextNode()) {
+        const text = walker.currentNode;
+        if (/[$\\]/.test(text.data) && !text.parentElement?.closest('pre,code')) formulas.push(text);
+      }
+      for (const text of formulas) replaceMathText(text);
+      for (const math of root.querySelectorAll(mathSelector)) {
+        math.dataset.ynPaste = '';
+        math.textContent = math.dataset.tex;
+      }
+      adaptInk(root);
+      return temp.innerHTML;
+    }
+
     function handleEditorPaste(e) {
+      if (state.viewMode !== 'edit') { e.preventDefault(); return; }
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
@@ -4388,7 +4522,36 @@ __global__ void sgemm_kernel(
         }
       }
       const html = e.clipboardData.getData('text/html');
-      if (html) { e.preventDefault(); document.execCommand('insertHTML', false, sanitizeNoteHtml(html)); markDocumentDirty(); }
+      if (html) {
+        e.preventDefault();
+        const cleaned = preparePaste(html);
+        const editor = document.getElementById('doc-editor');
+        state.pasting = true;
+        try {
+          if (cleaned) document.execCommand('insertHTML', false, cleaned);
+          else document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+          // Chromium can drop non-editable islands during insertHTML. Only
+          // typeset the inserted TeX once it is in the editable document.
+          for (const math of editor.querySelectorAll('.yn-math[data-yn-paste]')) {
+            math.removeAttribute('data-yn-paste');
+            typesetMath(math);
+          }
+          for (const pre of editor.querySelectorAll('pre[data-yn-paste]')) {
+            const code = pre.querySelector('code') || pre;
+            const lang = [...code.classList].find(c=>c.startsWith('language-'))?.slice(9);
+            pre.replaceWith(createCodeBlockElement(lang || 'plaintext', code.textContent));
+          }
+          for (const table of editor.querySelectorAll('table[data-yn-paste]')) {
+            table.removeAttribute('data-yn-paste');
+            if (!table.querySelector('[colspan],[rowspan]')) wrapTable(table);
+          }
+          adaptInk(editor);
+        } finally {
+          state.pasting = false;
+          markDocumentDirty();
+          scheduleTableGuides();
+        }
+      }
     }
 
     function compressImage(file, maxWidth = 1400, quality = 0.85) {
@@ -5094,6 +5257,7 @@ __global__ void sgemm_kernel(
       for (let i = 0; i < colCount; i++) {
         const td = document.createElement('td');
         td.tabIndex = 0;
+        td.style.textAlign = tbl.rows[0]?.cells[i]?.style.textAlign || 'center';
         td.textContent = '';
         newTr.appendChild(td);
       }
@@ -5124,6 +5288,9 @@ __global__ void sgemm_kernel(
       tbl.querySelectorAll('tr').forEach((tr, rIdx) => {
         const newCell = document.createElement(rIdx === 0 ? 'th' : 'td');
         newCell.tabIndex = 0;
+        const first = tbl.rows[0]?.cells[0]?.style.textAlign;
+        const uniform = first && Array.from(tbl.rows[0].cells).every(cell => cell.style.textAlign === first);
+        newCell.style.textAlign = tbl.style.textAlign || (uniform ? first : 'center');
         newCell.textContent = rIdx === 0 ? '新列' : '';
         tr.children[cellIdx].after(newCell);
       });
@@ -5780,7 +5947,7 @@ __global__ void sgemm_kernel(
       }
     }
 
-    async function selectNote(noteId) {
+    async function selectNote(noteId, { writing = false } = {}) {
       if (state.mutationBusy || state.imageProcessing) { showToast('请等待当前操作完成', 'info'); return false; }
       const token = ++state.selectionToken;
       const note = state.notes.find((n) => n.id === noteId);
@@ -5797,7 +5964,7 @@ __global__ void sgemm_kernel(
       state.editRevision = 0;
       state.noteLoading = true;
       state.editHistory = null;
-      applyEditorMode();
+      setViewMode(writing ? 'edit' : 'read');
       document.getElementById('doc-title-input').value = '';
       document.getElementById('source-textarea').value = '';
       document.getElementById('doc-editor').replaceChildren();
@@ -6001,9 +6168,29 @@ __global__ void sgemm_kernel(
     /* =========================================================================
        13. 视图切换（编辑 / 阅读 / 源码）、主题与辅助弹窗
        ========================================================================= */
+    async function toggleWriting() {
+      if (state.finishing || !getCurrentNote() || state.noteLoading || state.mutationBusy) return;
+      if (state.viewMode === 'read') { setViewMode('edit'); return; }
+      if (state.imageProcessing) { showToast('图片处理中，请稍后再试','info'); return; }
+      const note = getCurrentNote(), mode = state.viewMode;
+      state.finishing = true;
+      const action = document.getElementById('mode-action');
+      action.disabled = document.getElementById('view-source').disabled = true;
+      try {
+        if (await flushCurrentNote() && getCurrentNote() === note && state.viewMode === mode && !state.noteLoading && !state.isDirty) {
+          setViewMode('read');
+        }
+      } finally {
+        state.finishing = false;
+        applyEditorMode();
+      }
+    }
+
     function setViewMode(mode) {
       resizeSession?.stop(false);
       if (state.viewMode === mode) { applyEditorMode(); return; }
+      const scroll = document.getElementById('wysiwyg-scroll-container');
+      if (state.viewMode !== 'source') state.readTop = scroll.scrollTop;
       const previous = state.viewMode;
       if (previous === 'source' && mode !== 'source' && getCurrentNote() && !state.noteLoading) {
         const md = document.getElementById('source-textarea').value;
@@ -6015,7 +6202,7 @@ __global__ void sgemm_kernel(
         }
         renderMarkdownToEditor(md);
       }
-      if (mode === 'source') document.getElementById('source-textarea').value = serializeEditorToMarkdown();
+      if (mode === 'source') document.getElementById('source-textarea').value = state.isDirty ? serializeEditorToMarkdown() : (getCurrentNote()?.markdown ?? serializeEditorToMarkdown());
       state.viewMode = mode;
       breakEditGroup();
       if (previous === 'source' && getCurrentNote() && !state.noteLoading) recordEditorEdit();
@@ -6026,16 +6213,11 @@ __global__ void sgemm_kernel(
       document.getElementById('source-view-container').classList.toggle('hidden', mode !== 'source');
       document.getElementById('source-view-container').classList.toggle('flex', mode === 'source');
       updateOutlineVisibility();
-      for (const value of ['edit', 'read', 'source']) {
-        const button = document.getElementById(`view-${value}`);
-        button.classList.toggle('bg-white', value === mode);
-        button.classList.toggle('dark:bg-slate-950', value === mode);
-        button.classList.toggle('shadow-sm', value === mode);
-        button.setAttribute('aria-pressed', String(value === mode));
-      }
+
       applyEditorMode();
       resizeTitle();
       updateDocStatsAndOutline();
+      if (mode !== 'source') scroll.scrollTop = state.readTop || 0;
       if (state.isDirty) scheduleAutoSave();
     }
 
@@ -6044,10 +6226,7 @@ __global__ void sgemm_kernel(
       showToast('Markdown 源码已复制', 'success');
     }
 
-    function applySourceChanges() {
-      setViewMode('edit');
-      showToast('已应用 Markdown 修改', 'success');
-    }
+
 
     function copyTextSafe(text) {
       const ta = document.createElement('textarea');
@@ -6310,7 +6489,7 @@ __global__ void sgemm_kernel(
         const path = folder ? `${folder}/${fileName}` : fileName;
         const created = { id:state.mode === 'github' ? path : `local_${crypto.randomUUID()}`, name:fileName, title:pureTitle, path, sha:null, markdown:`# ${pureTitle}\n\n`, loaded:true, updatedAt:Date.now() };
         state.notes.unshift(created);
-        if (await selectNote(created.id)) {
+        if (await selectNote(created.id, {writing:true})) {
           state.isDirty = true;
           state.editRevision++;
           await saveCurrentNote();
@@ -6430,12 +6609,16 @@ __global__ void sgemm_kernel(
         image.src = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob); });
       }
       const exported = document.createElement('div');
+      for (const el of clean.querySelectorAll('[data-yn-ink]')) {
+        el.style.color = el.dataset.ynInk === 'red' ? '#c52020' : '#242424';
+        el.removeAttribute('data-yn-ink');
+      }
       exported.innerHTML = sanitizeNoteHtml(clean.innerHTML);
       const mathCss = exported.querySelector(mathSelector) ? document.getElementById('math-styles').textContent : '';
       if (mathCss) renderNoteMath(exported, false);
       const bodyHtml = exported.innerHTML;
       const title = escapeHtml(note.title || note.name);
-      const css = 'body{max-width:880px;margin:40px auto;padding:0 24px;font:16px/1.8 system-ui,sans-serif;color:#1e293b;overflow-wrap:anywhere}h1,h2,h3,h4{line-height:1.4}table{width:100%;border-collapse:collapse}.yn-table-wrap{overflow-x:auto}th,td{padding:var(--row-pad,8px) 12px;border:1px solid #ccc;box-sizing:border-box;vertical-align:top;overflow-wrap:anywhere}th{background:#f5f5f5}img{max-width:100%;height:auto}.yn-image-block[data-align="center"]{text-align:center}.yn-image-block[data-align="right"]{text-align:right}.yn-image-inner{display:inline-block;max-width:100%}.yn-image-caption{color:#64748b;font-size:13px}pre{padding:16px;background:#f5f5f5;overflow-x:auto;white-space:pre}code{font-family:Consolas,monospace}.yn-columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}blockquote{border-left:3px solid #94a3b8;padding-left:16px}.yn-checklist{list-style:none;padding-left:0}@media(max-width:600px){.yn-columns{grid-template-columns:1fr}}';
+      const css = 'body{max-width:880px;margin:40px auto;padding:0 24px;font:16px/1.8 system-ui,sans-serif;color:#1e293b;overflow-wrap:anywhere}h1,h2,h3,h4{line-height:1.4}table{width:100%;border-collapse:collapse}.yn-table-wrap{overflow-x:auto}th,td{text-align:center;vertical-align:middle;padding:var(--row-pad,8px) 12px;border:1px solid #ccc;box-sizing:border-box;vertical-align:top;overflow-wrap:anywhere}th{background:#f5f5f5}img{max-width:100%;height:auto}.yn-image-block[data-align="center"]{text-align:center}.yn-image-block[data-align="right"]{text-align:right}.yn-image-inner{display:inline-block;max-width:100%}.yn-image-caption{color:#64748b;font-size:13px}pre{padding:16px;background:#f5f5f5;overflow-x:auto;white-space:pre}code{font-family:Consolas,monospace}.yn-columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}blockquote{border-left:3px solid #94a3b8;padding-left:16px}.yn-checklist{list-style:none;padding-left:0}@media(max-width:600px){.yn-columns{grid-template-columns:1fr}}';
       const fullHtml = `<!DOCTYPE html><html lang="zh-CN" spellcheck="false"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${css}${mathCss}</style></head><body><h1>${title}</h1>${bodyHtml}</body></html>`;
       downloadBlob(new Blob([fullHtml], { type:'text/html;charset=utf-8' }), `${note.name.replace(/\.md$/i, '')}.html`);
       showToast('已导出网页', 'success');
@@ -6528,9 +6711,17 @@ __global__ void sgemm_kernel(
       editor.querySelectorAll('input[type="checkbox"]').forEach((el) => el.disabled = !editable);
       editor.querySelectorAll('.yn-code-delete-btn, .yn-image-resize-handle, .yn-image-move-handle').forEach((el) => el.hidden = !editable);
       document.getElementById('doc-title-input').readOnly = !editable;
+      for (const icon of editor.querySelectorAll('.yn-callout-icon')) icon.title = editable ? '点击切换图标' : '';
       document.getElementById('source-textarea').readOnly = !getCurrentNote() || state.noteLoading || state.mutationBusy;
       document.getElementById('wysiwyg-scroll-container').classList.toggle('is-reading', !editable);
-      document.getElementById('btn-save').disabled = !getCurrentNote() || state.noteLoading || state.mutationBusy;
+      const action = document.getElementById('mode-action');
+      const unavailable = !getCurrentNote() || state.noteLoading || state.mutationBusy;
+      action.disabled = unavailable || !!state.finishing;
+      action.dataset.mode = state.viewMode;
+      action.querySelector('span').textContent = state.viewMode === 'read' ? '编辑' : '完成';
+      document.getElementById('view-source').disabled = unavailable || !!state.finishing;
+      document.getElementById('view-source').hidden = state.viewMode === 'source';
+      editor.setAttribute('aria-readonly', String(!editable));
       updateUndoButton();
     }
 
@@ -6611,7 +6802,7 @@ __global__ void sgemm_kernel(
       document.getElementById('doc-meta-time').textContent = '';
       updateStatusBadge('就绪');
       updateDocStatsAndOutline();
-      applyEditorMode();
+      setViewMode('read');
     }
 
     async function showSyncConflict(note, draft) {
@@ -6824,6 +7015,7 @@ __global__ void sgemm_kernel(
       clearImageSelection();
       updateTableFloatingBar(null);
       state.savedRange = null;
+      adaptInk(content);
       editor.replaceChildren(content);
       if (!editor.hasChildNodes()) editor.innerHTML = '<p><br></p>';
       applyEditorMode();
@@ -6871,7 +7063,7 @@ __global__ void sgemm_kernel(
       state.outlineHidden = window.innerWidth < 1024;
       updateOutlineVisibility();
       applyEditorMode();
-      setViewMode('edit');
+      setViewMode('read');
       initCrossDeviceSync();
       const editor = document.getElementById('doc-editor');
       document.execCommand('defaultParagraphSeparator', false, 'p');
@@ -6898,7 +7090,7 @@ __global__ void sgemm_kernel(
       editor.addEventListener('click', (event) => {
         const target = event.target.nodeType === 1 ? event.target : event.target.parentElement;
         const deleteButton = target?.closest('.yn-code-delete-btn');
-        if (deleteButton) {
+        if (state.viewMode === 'edit' && deleteButton) {
           event.preventDefault();
           event.stopPropagation();
           const block = deleteButton.closest('.yn-code-block');
@@ -6963,7 +7155,7 @@ __global__ void sgemm_kernel(
           if (document.getElementById('upload-dialog').open || document.getElementById('sync-modal').inert) { if (k === 's') e.preventDefault(); return; }
           if (k === 's') {
             e.preventDefault();
-            saveCurrentNote();
+      if (state.isDirty) saveCurrentNote();
           } else if (['1', '2', '3', '4'].includes(k) && editor.contains(document.activeElement)) {
             e.preventDefault();
             applyBlockTag(`H${k}`);
