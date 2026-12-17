@@ -2980,7 +2980,7 @@ SOFTWARE.
           <div class="max-w-3xl mx-auto pb-28 relative">
             <div id="table-guides" aria-hidden="true"></div>
             <!-- 文档主标题输入区 -->
-            <textarea readonly spellcheck="false" id="doc-title-input" rows="1" aria-label="笔记标题" placeholder="无标题笔记" oninput="resizeTitle(); handleDocTitleChange(this.value, event)" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('doc-editor').focus();}" class="w-full font-bold bg-transparent border-none outline-none text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-700 mb-3"></textarea>
+            <textarea readonly spellcheck="false" id="doc-title-input" rows="1" aria-label="笔记标题" placeholder="无标题笔记" oninput="resizeTitle(); handleDocTitleChange(this.value, event)" onkeydown="if(!isImeKey(event) && event.key==='Enter'){event.preventDefault(); document.getElementById('doc-editor').focus();}" class="w-full font-bold bg-transparent border-none outline-none text-slate-900 dark:text-white placeholder-slate-300 dark:placeholder-slate-700 mb-3"></textarea>
 
             <!-- 元信息栏 -->
             <div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500 pb-4 mb-5 border-b border-slate-100 dark:border-slate-800/80 select-none">
@@ -3122,7 +3122,7 @@ SOFTWARE.
       </div>
       <div class="p-5">
         <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1.5">笔记名称（自动关联 .md 文件）</label>
-        <input spellcheck="false" id="note-name-input" type="text" placeholder="例如: 03_BP成像算法优化笔记" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500/40" onkeydown="if(event.key==='Enter') confirmNameModal()" />
+        <input spellcheck="false" id="note-name-input" type="text" placeholder="例如: 03_BP成像算法优化笔记" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500/40" onkeydown="if(!isImeKey(event) && event.key==='Enter') confirmNameModal()" />
       </div>
       <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
         <button onclick="closeModal('name-modal')" class="px-3 py-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-700">取消</button>
@@ -3801,7 +3801,14 @@ __global__ void sgemm_kernel(
         gutter.textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n');
       };
 
+      // The browser owns the text nodes in the active IME range. Replacing
+      // them (even with identical text) commits the provisional Pinyin.
+      let composingCode = false;
       const applyHighlight = (preserveCaret = false) => {
+        if (composingCode) return;
+        const selection = window.getSelection();
+        if (preserveCaret && selection && !selection.isCollapsed &&
+            (codeEl.contains(selection.anchorNode) || codeEl.contains(selection.focusNode))) return;
         const raw = codeEl.textContent.replace(/\r\n?/g, '\n');
         const caret = preserveCaret ? getCaretOffsetWithin(codeEl) : null;
         const detected = detectCodeLanguage(raw);
@@ -3826,22 +3833,40 @@ __global__ void sgemm_kernel(
       let highlightTimer = null;
       const scheduleHighlight = () => {
         clearTimeout(highlightTimer);
-        highlightTimer = setTimeout(() => applyHighlight(true), 260);
+        if (!composingCode) highlightTimer = setTimeout(() => {
+          if (codeEl.isConnected && !composingCode) applyHighlight(true);
+        }, 260);
       };
 
+      codeEl.addEventListener('compositionstart', () => {
+        composingCode = true;
+        clearTimeout(highlightTimer);
+      });
+      codeEl.addEventListener('compositionend', () => {
+        composingCode = false;
+        updateLineNumbers();
+        scheduleHighlight();
+      });
       codeEl.addEventListener('focus', () => {
+        if (composingCode) return;
+        clearTimeout(highlightTimer);
         const caret = getCaretOffsetWithin(codeEl);
         const raw = codeEl.textContent;
         codeEl.textContent = raw;
         setCaretOffsetWithin(codeEl, caret !== null ? caret : raw.length);
         updateLineNumbers();
       });
-      codeEl.addEventListener('blur', () => applyHighlight(false));
-      codeEl.addEventListener('input', () => {
+      codeEl.addEventListener('blur', () => {
+        clearTimeout(highlightTimer);
+        if (!composingCode) applyHighlight(false);
+      });
+      codeEl.addEventListener('input', (event) => {
+        if (event.isComposing || composingCode) { clearTimeout(highlightTimer); return; }
         updateLineNumbers();
         scheduleHighlight();
       });
       codeEl.addEventListener('paste', (e) => {
+        if (composingCode) { e.preventDefault(); e.stopPropagation(); return; }
         e.preventDefault();
         e.stopPropagation();
         const plain = (e.clipboardData?.getData('text/plain') || '').replace(/\r\n?/g, '\n');
@@ -3852,6 +3877,7 @@ __global__ void sgemm_kernel(
         applyHighlight(true);
       });
       codeEl.addEventListener('keydown', (e) => {
+        if (composingCode || isImeKey(e) || e.defaultPrevented) return;
         if (e.key === 'Tab') {
           e.preventDefault();
           e.stopPropagation();
@@ -4825,7 +4851,7 @@ __global__ void sgemm_kernel(
     }
 
     function handleEditorKeyupShortcuts(e) {
-      if (e.isComposing || e.keyCode === 229 || (e.key !== ' ' && e.key !== 'Enter')) return;
+      if (isImeKey(e) || (e.key !== ' ' && e.key !== 'Enter')) return;
       const sel = window.getSelection();
       if (!sel || sel.rangeCount === 0) return;
       const range = sel.getRangeAt(0);
@@ -4876,8 +4902,12 @@ __global__ void sgemm_kernel(
       }
     }
 
+    function isImeKey(event) {
+      return editingComposition || event.isComposing || event.keyCode === 229 || event.key === 'Process';
+    }
+
     function handleEditorKeydown(e) {
-      if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+      if (isImeKey(e) || e.defaultPrevented) return;
       const target = e.target.nodeType === 1 ? e.target : e.target.parentElement;
       if (target?.closest('.yn-code-area')) return; // 代码块自己处理 Tab / Enter
 
@@ -4924,7 +4954,7 @@ __global__ void sgemm_kernel(
     }
 
     function handleEditorInput(e) {
-      if (state.pasting || e.isComposing || state.viewMode !== 'edit') return;
+      if (state.pasting || editingComposition || e.isComposing || state.viewMode !== 'edit') return;
       if (e.inputType === 'formatFontColor' || e.inputType === 'insertFromPaste' || !e.inputType) adaptInk(document.getElementById('doc-editor'));
       else {
         const run = getSelection()?.focusNode?.parentElement?.closest('font[color],span[style*="color"]');
@@ -6187,8 +6217,14 @@ __global__ void sgemm_kernel(
       badge.title = ok ? state.ghConfig.repo : '请检查网络和令牌，再点击刷新';
     }
     function initCrossDeviceSync() {
-      document.addEventListener('compositionstart',()=>{ editingComposition = true; });
-      document.addEventListener('compositionend',()=>{ editingComposition = false; });
+      // Capture before the editing hosts handle compositionend. Keep saves
+      // scoped to the note; typing in a search or dialog must not block it.
+      document.addEventListener('compositionstart', event => {
+        if (!event.target.closest?.('#doc-editor,#doc-title-input,#source-textarea')) return;
+        editingComposition = true;
+        clearTimeout(state.autoSaveTimer);
+      }, true);
+      document.addEventListener('compositionend', () => { editingComposition = false; }, true);
       const resume = () => {
         if (document.hidden || state.mode !== 'github') return;
         if (state.isDirty && !state.savePromise && !state.noteLoading && !state.mutationBusy &&
@@ -6497,6 +6533,7 @@ __global__ void sgemm_kernel(
     }
 
     function markDocumentDirty(event) {
+      if (editingComposition || event?.isComposing) return;
       const note = getCurrentNote();
       if (!note || state.noteLoading || state.mutationBusy) return;
       note.updatedAt = Date.now();
@@ -6513,6 +6550,7 @@ __global__ void sgemm_kernel(
     }
 
     function handleDocTitleChange(newTitle, event) {
+      if (editingComposition || event?.isComposing) return;
       const note = getCurrentNote();
       if (!note || state.noteLoading || state.viewMode !== 'edit') return;
       const oldTitle = note.title;
@@ -6624,6 +6662,7 @@ __global__ void sgemm_kernel(
     }
 
     async function saveCurrentNote(options = {}) {
+      if (editingComposition) return false;
       if (state.savePromise) {
         await state.savePromise;
         return state.isDirty ? saveCurrentNote(options) : true;
@@ -6672,7 +6711,7 @@ __global__ void sgemm_kernel(
           } else if (getCurrentNote() === note) {
             state.isDirty = true;
             // Carry the newly returned SHA into the newer draft.
-            await writeDraft(makeDraft());
+            if (!editingComposition) await writeDraft(makeDraft());
             updateStatusBadge('待保存', 'dirty');
           }
           renderNoteList();
@@ -7345,6 +7384,7 @@ __global__ void sgemm_kernel(
     }
 
     async function moveCurrentNoteToTrash() {
+      if (editingComposition) return;
       if (state.viewingTrash || state.mutationBusy || state.imageProcessing || state.noteLoading) return;
       clearTimeout(state.autoSaveTimer);
       clearTimeout(state.draftTimer);
@@ -8019,8 +8059,10 @@ __global__ void sgemm_kernel(
     }
 
     async function flushCurrentNote() {
+      if (editingComposition) return false;
       if (state.mutationBusy || state.imageProcessing) return false;
       if (state.savePromise) await state.savePromise;
+      if (editingComposition) return false;
       if (state.isDirty && !(await saveCurrentNote({ silent:true }))) return false;
       return !state.isDirty;
     }
@@ -8142,7 +8184,7 @@ __global__ void sgemm_kernel(
       if (state.isDirty || state.isSyncing || state.imageProcessing || state.mutationBusy) { event.preventDefault(); event.returnValue = ''; }
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && state.isDirty && getCurrentNote() && !state.noteLoading) {
+      if (!editingComposition && document.visibilityState === 'hidden' && state.isDirty && getCurrentNote() && !state.noteLoading) {
         clearTimeout(state.draftTimer);
         writeDraft(makeDraft()).catch(() => {});
           if (state.mode === 'github' && navigator.onLine && !state.savePromise && !editingComposition &&
@@ -8200,7 +8242,7 @@ __global__ void sgemm_kernel(
 
     function rememberEditCaret(event) {
       const history = state.editHistory;
-      if (!history || event.isComposing) return;
+      if (!history || editingComposition || event.isComposing) return;
       history.current.selection = editorSelection();
     }
 
@@ -8313,6 +8355,7 @@ __global__ void sgemm_kernel(
     }
 
     function stepEditHistory(redo = false) {
+      if (editingComposition) return;
       const history = state.editHistory;
       if (!history || state.viewMode !== 'edit' || state.noteLoading || state.mutationBusy || state.imageProcessing) return;
       const from = redo ? history.future : history.past;
@@ -8328,7 +8371,7 @@ __global__ void sgemm_kernel(
     }
 
     function handleEditHistoryKey(event) {
-      if (state.viewMode !== 'edit' || event.isComposing || event.keyCode === 229) return;
+      if (state.viewMode !== 'edit' || isImeKey(event)) return;
       const key = event.key.toLowerCase();
       if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || key === 'y')) {
         event.preventDefault();
@@ -8440,9 +8483,14 @@ __global__ void sgemm_kernel(
         endImageBlockDrag();
       });
       editor.addEventListener('dragend', endImageBlockDrag);
-      document.getElementById('source-textarea').addEventListener('input', () => {
-        markDocumentDirty();
-      });
+      const titleField = document.getElementById('doc-title-input');
+      titleField.addEventListener('compositionend', event => handleDocTitleChange(titleField.value, event));
+      const sourceField = document.getElementById('source-textarea');
+      const sourceChanged = event => {
+        if (!editingComposition && !event.isComposing) markDocumentDirty(event);
+      };
+      sourceField.addEventListener('input', sourceChanged);
+      sourceField.addEventListener('compositionend', sourceChanged);
       editor.addEventListener('paste', handleEditorPaste);
       initImageCropInteraction();
       // 图片工具条固定跟随图片：捕获编辑器内部滚动、窗口滚动与尺寸变化。
@@ -8462,6 +8510,7 @@ __global__ void sgemm_kernel(
 
       document.addEventListener('click', () => { closeMoreMenu(); closeTextColorMenu(); closeEditorMenus(); });
       window.addEventListener('keydown', (e) => {
+        if (isImeKey(e)) return;
         const splashEl = document.getElementById('ycb-splash');
         if (e.key === 'Escape' && splashEl && splashEl.style.display !== 'none' && !document.documentElement.classList.contains('ycb-splash-skip')) {
           dismissYcbSplash();
@@ -8488,6 +8537,7 @@ __global__ void sgemm_kernel(
       window.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey) {
           const k = e.key.toLowerCase();
+          if (isImeKey(e)) { if (k === 's') e.preventDefault(); return; }
           if (document.getElementById('upload-dialog').open || document.getElementById('sync-modal').inert) { if (k === 's') e.preventDefault(); return; }
           if (k === 's') {
             e.preventDefault();
